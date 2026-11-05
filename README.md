@@ -1,5 +1,9 @@
 # Sjekkliste-diff-viewer
 
+> **Brukerveiledning for fagpersoner:** [Sjekkliste-diff-viewer – slik bruker du den](https://arkitektum.atlassian.net/wiki/spaces/dfpob/pages/5106892806)
+> (Confluence). Hvordan verktøyet brukes i rutinen for endringer mellom test og
+> produksjon, står i [Rutiner for endringer i sjekklistene](https://arkitektum.atlassian.net/wiki/spaces/dfpob/pages/5104173067).
+
 Verktøy for å se ulikheter mellom sjekklistene i de ulike miljøene til DIBK sine
 sjekkliste-API-er. Hele verktøyet er én selvstendig HTML-fil
 ([sjekkliste-diff-viewer.html](sjekkliste-diff-viewer.html)) uten byggesteg
@@ -216,8 +220,25 @@ viser hver regeltekst én gang med alle sjekkpunktene som bruker den.
 
 ### Innholdskvalitet
 
+`Milepel`, `Utfall[].Utfalltypekode` og `Utfall[].Utfalltype` kontrolleres mot
+kodelister i Geonorge. Hvilke lister som brukes, avhenger av sjekklisten
+(`SJEKKLISTER[...].kodelister` i HTML-filen):
+
+| Sjekkliste | Milepæl | Utfall |
+| --- | --- | --- |
+| DiBK Bygg | [ebyggesak/milepel](https://register.geonorge.no/kodelister/ebyggesak/milepel) | [ebyggesak/utfall](https://register.geonorge.no/kodelister/ebyggesak/utfall) |
+| Arbeidstilsynet | [ebyggesak/milepel](https://register.geonorge.no/kodelister/ebyggesak/milepel) | [arbeidstilsynet/utfall](https://register.geonorge.no/kodelister/arbeidstilsynet/utfall) |
+
+Kodelistene hentes live når analysen kjører. Svarer ikke Geonorge innen 6
+sekunder, brukes en innebygd kopi (`KODELISTE_KOPI` i HTML-filen), og
+sammendraget viser hvilken kilde som er brukt.
+
 | Kontroll | Type | Hva sjekkes |
 | --- | --- | --- |
+| Milepæl ikke i kodelisten | Feil | `Milepel` er ikke en kode i [kodelisten for milepæl](https://register.geonorge.no/kodelister/ebyggesak/milepel). Feil store/små bokstaver får forslag. |
+| Utfalltypekode ikke i kodelisten | Feil | `Utfalltypekode` er ikke en kode i kodelisten for utfall som sjekklisten bruker, f.eks. `VP` i DiBK Bygg (som er en milepæl-kode). |
+| Utfalltype ulik kodelisten | Kan rettes | `Utfalltype` er ikke kodens navn i kodelisten, f.eks. `AVS` = «Avslag» i stedet for «Avslå søknad». Fasit er navnet i kodelisten. |
+| Kode som ikke er gyldig | Bør sjekkes | Koden finnes i kodelisten, men har status Utkast, Tilbaketrukket e.l. |
 | Samme Id med ulikt innhold | Feil | Samme Id flere steder i samme prosesskategori, men med ulikt navn. Gjenbruk av samme sjekkpunkt under flere foreldre er greit. |
 | HarMaskinlesbarRegel uten regel | Bør sjekkes | Flagget er `true`, men `Regel` er tomt. |
 | Lovhjemmel uten gyldig lenke | Bør sjekkes | `LovhjemmelUrl` mangler eller er noe annet enn én URL. |
@@ -225,7 +246,7 @@ viser hver regeltekst én gang med alle sjekkpunktene som bruker den.
 | Mangler nynorsk navn | Bør sjekkes | `NavnNynorsk` er tomt. |
 | Lik Rekkefolge blant søsken | Bør sjekkes | Sjekkpunkter på samme nivå med samme `Rekkefolge`. |
 | Id følger ikke mønsteret tall.tall | Bør sjekkes | `Id` er ikke på formen `1.28`. |
-| Utfalltype ulik for samme kode | Bør sjekkes | Samme `Utfalltypekode` har ulik `Utfalltype`-tekst. Forslaget er den vanligste teksten. |
+| Utfalltype ulik for samme kode | Bør sjekkes | Samme `Utfalltypekode` har ulik `Utfalltype`-tekst, og koden finnes ikke i kodelisten. Forslaget er den vanligste teksten. |
 | Mellomrom/linjeskift i tekst | Kan rettes | Mellomrom/linjeskift i start eller slutt, eller doble mellomrom, i navn, tema, lovhjemmel og utfalltype. `Beskrivelse` sjekkes bare i start/slutt. |
 | Samme verdi skrevet ulikt | Kan rettes | F.eks. `auto`/`Auto` i `Sjekkpunkttype`. Fasit er den vanligste skrivemåten. |
 | Lovhenvisning skrevet ulikt | Kan rettes | Samme lov skrevet på flere måter (`pbl`/`pbl.`/`Pbl`/`Plan- og bygningsloven`, `SAK`/`SAK10`), `§` uten mellomrom og `jfr.`/`jf`. Fasit er den vanligste skrivemåten med `§ ` foran paragrafen. |

@@ -2582,6 +2582,8 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             test: "https://sjekkliste-bygg-api.ft-test.dibk.no/api/sjekkliste",
             dev: "https://sjekkliste-bygg-api.ft-dev.dibk.no/api/sjekkliste",
           },
+          // Nøkler i KODELISTER: hvilke Geonorge-kodelister innholdet sjekkes mot.
+          kodelister: { milepel: "ebyggesak/milepel", utfall: "ebyggesak/utfall" },
         },
         arbeidstilsynet: {
           label: "Arbeidstilsynet",
@@ -2590,6 +2592,8 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             test: "https://sjekkliste-arbeidstilsynet-api.ft-test.dibk.no/api/sjekkliste",
             dev: "https://sjekkliste-arbeidstilsynet-api.ft-dev.dibk.no/api/sjekkliste",
           },
+          // Arbeidstilsynet har egen utfallsliste, men ingen egen milepæl-liste.
+          kodelister: { milepel: "ebyggesak/milepel", utfall: "arbeidstilsynet/utfall" },
         },
       };
 
@@ -6365,8 +6369,169 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         return { nodes, rules, unique };
       }
 
+      // ---- Kodelister (Geonorge) ---------------------------------------------
+      // Milepel og Utfall[].Utfalltypekode skal være koder fra kodelistene i
+      // Geonorge, og Utfalltype skal være kodens navn. Hvilke lister en
+      // sjekkliste bruker, står i SJEKKLISTER[ds].kodelister. Listene hentes
+      // live når analysen kjører; kopien under brukes hvis Geonorge ikke
+      // svarer. Oppdater kopien når kodelistene endres.
+      const GEONORGE = "https://register.geonorge.no";
+      const kodeliste = (sti, label) => ({
+        label,
+        url: `${GEONORGE}/kodelister/${sti}`,
+        api: `${GEONORGE}/api/kodelister/${sti}`,
+      });
+      const KODELISTER = {
+        "ebyggesak/milepel": kodeliste("ebyggesak/milepel", "Milepæl (eByggesak)"),
+        "ebyggesak/utfall": kodeliste("ebyggesak/utfall", "Utfall (eByggesak)"),
+        "arbeidstilsynet/utfall": kodeliste("arbeidstilsynet/utfall", "Utfall (Arbeidstilsynet)"),
+      };
+      const KODELISTE_KOPI_DATO = "2026-11-04";
+      // kode → [navn, status]
+      const KODELISTE_KOPI = {
+        "ebyggesak/milepel": {
+          "PL": ["Pålegg", "Gyldig"],
+          "IDR": ["Ingen dispensasjoner registrert", "Tilbaketrukket"],
+          "KS": ["Søknad komplett", "Gyldig"],
+          "MUA": ["Mottatt uttalelse fra annen myndighet", "Gyldig"],
+          "FKBBT": ["FKB", "Gyldig"],
+          "MT": ["Tilleggsdokumentasjon mottatt", "Gyldig"],
+          "MF": ["Matrikkel", "Gyldig"],
+          "MB": ["Mangelbrev", "Gyldig"],
+          "KLM": ["Klage mottatt", "Gyldig"],
+          "VMF": ["Varslet midlertidig forbud mot tiltak", "Gyldig"],
+          "FKB": ["Klage oversendt Statsforvalteren", "Gyldig"],
+          "FOM": ["Forespørsel mottatt", "Gyldig"],
+          "PB": ["Sendt til politisk behandling", "Gyldig"],
+          "TA": ["Tilsyn avsluttet", "Gyldig"],
+          "KKB": ["Kommunens klagebehandling", "Gyldig"],
+          "MPB": ["Mottatt fra politisk behandling", "Gyldig"],
+          "KLU": ["Klage uaktuell", "Gyldig"],
+          "AFKB": ["Avgjørelse mottatt fra Statsforvalteren", "Gyldig"],
+          "FM": ["Forespørsel om forhåndskonferanse mottatt", "Gyldig"],
+          "NMF": ["Nedlagt midlertidig forbud mot tiltak", "Gyldig"],
+          "KLA": ["Klage avvist", "Gyldig"],
+          "UA": ["Ulovlighetsoppfølging avsluttes", "Gyldig"],
+          "US": ["Søknad uaktuell", "Gyldig"],
+          "KF": ["Klagefrist", "Gyldig"],
+          "FOB": ["Forespørsel besvart", "Gyldig"],
+          "GF": ["Forhåndskonferanse avholdt", "Gyldig"],
+          "AB": ["Administrativ behandling", "Gyldig"],
+          "SUA": ["Sendt til uttalelse annen myndighet", "Gyldig"],
+          "VT": ["Vedtak fattet", "Gyldig"],
+          "MS": ["Søknad mottatt", "Gyldig"],
+          "VP": ["Varsel om pålegg", "Gyldig"],
+          "TS": ["Tilsyn startet", "Gyldig"],
+          "PA": ["Avsluttet", "Gyldig"],
+          "VA": ["Varsel", "Gyldig"],
+        },
+        "ebyggesak/utfall": {
+          "MSI": ["Mangel/tidsfrist starter ikke", "Gyldig"],
+          "ESR": ["Endre sjekkliste til rammesøknad", "Gyldig"],
+          "MKV": ["Oppfølgingspunkt i vedtak", "Gyldig"],
+          "OTT": ["Oversend til tilsyn", "Gyldig"],
+          "NYB": ["Ny behandling", "Gyldig"],
+          "AKLA": ["Avvise klagen", "Gyldig"],
+          "SU": ["Sjekk underpunkt", "Gyldig"],
+          "SOP": ["Sjekk overordende planer", "Gyldig"],
+          "UA": ["Ulovlighetsoppfølging avsluttes", "Utkast"],
+          "SADV": ["Skriv advarsel", "Gyldig"],
+          "U173": ["Krav i 1.73 kan utgå", "Gyldig"],
+          "AVV": ["Avvise av søknad", "Gyldig"],
+          "KOS": ["Klage oversendes statsforvalteren", "Gyldig"],
+          "RAS": ["Retur av søknad", "Gyldig"],
+          "OFU": ["Oversend for ulovlighetsoppfølging", "Gyldig"],
+          "OTV": ["Oversend til vegmyndighet", "Gyldig"],
+          "ikkeGjennomforingsplan": ["Krav til gjennomføringsplan utgår", "Utkast"],
+          "sp1.19": ["Gå til sjekkpunkt 1.19", "Gyldig"],
+          "rapportSG": ["Rapporter til Sentral godkjenning", "Gyldig"],
+          "DOK": ["Be om dokumentasjon", "Gyldig"],
+          "sp1.26": ["Gå til sjekkpunkt 1.26", "Gyldig"],
+          "O180": ["Krav i 1.80 opprettholdes", "Gyldig"],
+          "AT": ["Avslutt tilsyn", "Gyldig"],
+          "U179": ["Krav i 1.79 kan utgå", "Gyldig"],
+          "MSL": ["Mangel/'pauser' løpende tidsfrist", "Gyldig"],
+          "SVAL": ["Skriv varsel", "Gyldig"],
+          "sp1.24": ["Gå til sjekkpunkt 1.24", "Gyldig"],
+          "SBT": ["Registrere 'som bygget tegninger'", "Gyldig"],
+          "O181": ["Krav i 1.81 opprettholdes", "Gyldig"],
+          "O179": ["Krav i 1.79 opprettholdes", "Gyldig"],
+          "FV": ["Fatte vedtak", "Gyldig"],
+          "oppdaterPlanregister": ["Oppdater planregister", "Gyldig"],
+          "OS": ["Oversend saken", "Gyldig"],
+          "RAG": ["Reduksjon av gebyr", "Gyldig"],
+          "AVS": ["Avslå søknad", "Gyldig"],
+          "U180": ["Krav i 1.80 kan utgå", "Gyldig"],
+          "TTB": ["Tiltaket kan tas i bruk", "Gyldig"],
+          "VS": ["Varsle søker", "Gyldig"],
+          "OTI": ["Oppfordre til innsending", "Gyldig"],
+          "manuellBehandling": ["Krever manuell behandling", "Gyldig"],
+          "sp1.25": ["Gå til sjekkpunkt 1.25", "Gyldig"],
+          "SV": ["Se veiledning", "Gyldig"],
+          "KV": ["Kunngjør vedtaket", "Gyldig"],
+          "POL": ["Oversend til politisk behandling", "Gyldig"],
+          "VET": ["Varsle eier/ tiltakshaver", "Gyldig"],
+          "sp1.21": ["Gå til sjekkpunkt 1.21", "Gyldig"],
+          "sp1.63": ["Gå til sjekkpunkt 1.63", "Gyldig"],
+          "sp62": ["Gå til sjekkpunkt 62", "Gyldig"],
+          "MG": ["Mangel", "Gyldig"],
+          "SVP": ["Sjekk vilkår i plan", "Gyldig"],
+          "RKO": ["Rapporter til KOSTRA", "Gyldig"],
+          "U181": ["Krav i 1.81 kan utgå", "Gyldig"],
+          "SVV": ["Vilkår i vedtak", "Gyldig"],
+          "sp1.22": ["Gå til sjekkpunkt 1.22", "Gyldig"],
+          "KTA": ["Koble til  arkivsak", "Gyldig"],
+          "sp1.23": ["Gå til sjekkpunkt 1.23", "Gyldig"],
+          "KSD": ["Krever søknad om dispensasjon", "Gyldig"],
+          "sp1.108": ["Gå til sjekkpunkt 1.108", "Gyldig"],
+          "O173": ["Krav i 1.73 opprettholdes", "Gyldig"],
+        },
+        "arbeidstilsynet/utfall": {
+          "MSL": ["Mangel/stopper løpende tidsfrist", "Gyldig"],
+          "ITS": ["Informasjon til saksbehandler", "Gyldig"],
+          "VAS": ["Må vurderes nærmere av saksbehandler", "Gyldig"],
+          "SU": ["Sjekk underpunkt", "Gyldig"],
+          "DOK": ["Be om dokumentasjon", "Gyldig"],
+          "MG": ["Mangel", "Gyldig"],
+        },
+      };
+
+      // Bygger oppslag fra Geonorge-svar ({containeditems: [{codevalue, label, status}]})
+      // eller fra kopien over. Returnerer Map kode → {navn, status}.
+      function kodelisteFraGeonorge(json) {
+        const m = new Map();
+        ((json && json.containeditems) || []).forEach((i) => {
+          if (i && i.codevalue != null) m.set(String(i.codevalue), { navn: String(i.label || ""), status: String(i.status || "") });
+        });
+        return m;
+      }
+      function kodelisteFraKopi(obj) {
+        return new Map(Object.entries(obj).map(([k, [navn, status]]) => [k, { navn, status }]));
+      }
+      const kodeGyldig = (k) => !k || k.status === "Gyldig";
+
       // ---- Innholdskvalitet ------------------------------------------------
       const CONTENT_CHECKS = {
+        KODE_MILEPEL: {
+          sev: "error",
+          label: "Milepæl ikke i kodelisten",
+          help: "Milepel er ikke en kode i Geonorge-kodelisten for milepæl.",
+        },
+        KODE_UTFALL: {
+          sev: "error",
+          label: "Utfalltypekode ikke i kodelisten",
+          help: "Utfalltypekode er ikke en kode i Geonorge-kodelisten for utfall som sjekklisten bruker.",
+        },
+        KODE_UTFALL_TEKST: {
+          sev: "fix",
+          label: "Utfalltype ulik kodelisten",
+          help: "Utfalltype skal være kodens navn i Geonorge-kodelisten for utfall som sjekklisten bruker. Fasit er navnet i kodelisten.",
+        },
+        KODE_STATUS: {
+          sev: "warn",
+          label: "Kode som ikke er gyldig",
+          help: "Koden finnes i kodelisten, men har ikke status Gyldig (f.eks. Utkast eller Tilbaketrukket).",
+        },
         DUP_ID: {
           sev: "error",
           label: "Samme Id med ulikt innhold",
@@ -6420,7 +6585,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         UTFALL_TEXT: {
           sev: "warn",
           label: "Utfalltype ulik for samme kode",
-          help: "Samme Utfalltypekode har ulik tekst i Utfalltype. Fasit er den vanligste teksten.",
+          help: "Samme Utfalltypekode har ulik tekst i Utfalltype, og koden finnes ikke i kodelisten. Fasit er den vanligste teksten.",
         },
         NN_SAME: {
           sev: "info",
@@ -6487,7 +6652,10 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         };
       }
 
-      function analyseContent(nodes) {
+      // kodelister: { milepel: Map, utfall: Map } (kode → {navn, status}). Uten
+      // kodelister hoppes kodelistekontrollene over.
+      function analyseContent(nodes, kodelister) {
+        const KL = kodelister || {};
         const out = [];
         const push = (n, check, field, value, suggestion, detail) =>
           out.push({
@@ -6549,9 +6717,13 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             others: [...m].filter(([v]) => v !== best).sort((a, b) => b[1] - a[1]),
           });
         };
-        variantFields.forEach((f) => variants[f].forEach((m) => addFasit(f, m)));
+        variantFields
+          .filter((f) => !(f === "Milepel" && KL.milepel))
+          .forEach((f) => variants[f].forEach((m) => addFasit(f, m)));
         lawSurface.forEach((m) => addFasit("Lovhenvisning", m));
-        utfallText.forEach((m, code) => addFasit(`Utfalltype (${code})`, m));
+        utfallText.forEach((m, code) => {
+          if (!(KL.utfall && KL.utfall.has(code))) addFasit(`Utfalltype (${code})`, m);
+        });
         out.fasit = fasit;
 
         // Samme Id i samme kategori: gjenbruk er greit, ulikt navn er det ikke.
@@ -6614,9 +6786,29 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             if (v == null || !String(v).trim()) push(n, "MISSING_VALUE", f, v == null ? "(null)" : v);
           });
 
+          if (KL.milepel && node.Milepel != null && String(node.Milepel).trim()) {
+            const v = String(node.Milepel);
+            const kode = KL.milepel.get(v.trim());
+            if (!kode) {
+              const nesten = [...KL.milepel.keys()].find((k) => k.toLowerCase() === v.trim().toLowerCase());
+              const iUtfall = KL.utfall && KL.utfall.get(v.trim());
+              push(n, "KODE_MILEPEL", "Milepel", v, nesten || null,
+                nesten ? `riktig skrivemåte er «${nesten}» (${KL.milepel.get(nesten).navn})`
+                  : iUtfall ? `${v.trim()} finnes i kodelisten for utfall («${iUtfall.navn}»), ikke for milepæl`
+                  : "finnes ikke i kodelisten");
+            } else if (!kodeGyldig(kode)) {
+              push(n, "KODE_STATUS", "Milepel", v, null, `${kode.navn} – status ${kode.status} i kodelisten for milepæl`);
+            }
+          }
+
           variantFields.forEach((f) => {
             const v = node[f];
             if (v == null || !String(v).trim()) return;
+            // Milepæl: kodelisten er fasit (KODE_MILEPEL); her bare mellomrom.
+            if (f === "Milepel" && KL.milepel) {
+              if (hasWsIssue(v, false)) push(n, "TEXT_WS", f, v, collapseWs(v));
+              return;
+            }
             const m = variants[f].get(collapseWs(v).toLowerCase());
             const fasit = mostCommon(m);
             if (v !== fasit)
@@ -6650,12 +6842,38 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
           });
 
           (node.Utfall || []).forEach((u) => {
-            if (!u || u.Utfalltype == null) return;
-            const field = `Utfall[${u.Utfalltypekode || "?"}].Utfalltype`;
+            if (!u) return;
+            const kodeRaw = u.Utfalltypekode == null ? "" : String(u.Utfalltypekode);
+            const kode = KL.utfall && kodeRaw.trim() ? KL.utfall.get(kodeRaw.trim()) : undefined;
+            if (KL.utfall) {
+              if (!kodeRaw.trim()) {
+                push(n, "KODE_UTFALL", "Utfall.Utfalltypekode", "(tom)", null, u.Utfalltype ? `Utfalltype «${u.Utfalltype}»` : "");
+              } else if (!kode) {
+                const nesten = [...KL.utfall.keys()].find((k) => k.toLowerCase() === kodeRaw.trim().toLowerCase());
+                const iMilepel = KL.milepel && KL.milepel.get(kodeRaw.trim());
+                const tekst = u.Utfalltype ? `Utfalltype «${collapseWs(u.Utfalltype)}»` : "";
+                push(n, "KODE_UTFALL", `Utfall[${kodeRaw}].Utfalltypekode`, kodeRaw, nesten || null,
+                  [tekst, nesten ? `riktig skrivemåte er «${nesten}» (${KL.utfall.get(nesten).navn})`
+                    : iMilepel ? `${kodeRaw.trim()} er en milepæl-kode («${iMilepel.navn}»), ikke en utfallskode`
+                    : "finnes ikke i kodelisten"].filter(Boolean).join(" – "));
+              } else if (!kodeGyldig(kode)) {
+                push(n, "KODE_STATUS", `Utfall[${kodeRaw}].Utfalltypekode`, kodeRaw, null, `${kode.navn} – status ${kode.status} i kodelisten for utfall`);
+              }
+            }
+            if (u.Utfalltype == null) return;
+            const field = `Utfall[${kodeRaw || "?"}].Utfalltype`;
             const v = String(u.Utfalltype);
-            const fasit = u.Utfalltypekode ? mostCommon(utfallText.get(u.Utfalltypekode)) : null;
+            if (kode) {
+              // Kodelisten er fasit. Mellomrom i start/slutt og doble mellomrom
+              // meldes som mellomromsfunn, ikke som avvik fra kodelisten.
+              const fasit = collapseWs(kode.navn);
+              if (collapseWs(v) !== fasit) push(n, "KODE_UTFALL_TEKST", field, v, fasit, `kodelisten: ${kodeRaw.trim()} = «${fasit}»`);
+              else if (hasWsIssue(v, false)) push(n, "TEXT_WS", field, v, collapseWs(v));
+              return;
+            }
+            const fasit = kodeRaw ? mostCommon(utfallText.get(kodeRaw)) : null;
             if (fasit && collapseWs(v) !== fasit)
-              push(n, "UTFALL_TEXT", field, v, fasit, `${utfallText.get(u.Utfalltypekode).get(fasit)} bruker fasit`);
+              push(n, "UTFALL_TEXT", field, v, fasit, `${utfallText.get(kodeRaw).get(fasit)} bruker fasit`);
             else if (hasWsIssue(v, false)) push(n, "TEXT_WS", field, v, collapseWs(v));
           });
 
@@ -6899,6 +7117,38 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         return res.json();
       }
 
+      // Henter kodelistene fra Geonorge. Feiler hentingen, brukes kopien i
+      // KODELISTE_KOPI, og kilden vises i sammendraget.
+      const KODELISTE_TIMEOUT_MS = 6000;
+      // Returnerer { milepel: Map, utfall: Map, kilde: {navn: "geonorge"|"kopi"}, id: {navn: nøkkel i KODELISTER} }.
+      async function hentKodelister(ds) {
+        const valgt = SJEKKLISTER[ds].kodelister || {};
+        const res = { kilde: {}, id: { ...valgt } };
+        await Promise.all(
+          Object.entries(valgt).map(async ([navn, id]) => {
+            const kl = KODELISTER[id];
+            // Geonorge kan henge; analysen skal ikke vente på den.
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), KODELISTE_TIMEOUT_MS);
+            try {
+              const r = await fetch(kl.api, { signal: ctrl.signal });
+              if (!r.ok) throw new Error(`${r.status}`);
+              const m = kodelisteFraGeonorge(await r.json());
+              if (!m.size) throw new Error("tom kodeliste");
+              res[navn] = m;
+              res.kilde[navn] = "geonorge";
+            } catch (e) {
+              console.warn(`Kodelisten ${kl.label} kunne ikke hentes fra Geonorge, bruker kopi:`, e);
+              res[navn] = kodelisteFraKopi(KODELISTE_KOPI[id]);
+              res.kilde[navn] = "kopi";
+            } finally {
+              clearTimeout(timer);
+            }
+          }),
+        );
+        return res;
+      }
+
       async function runAnalysis() {
         const ds = byId("aDs").value;
         const env = byId("aEnv").value;
@@ -6909,10 +7159,10 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         error.style.display = "none";
         byId("aLoad").disabled = true;
         try {
-          const data = await fetchChecklist(ds, env);
+          const [data, kodelister] = await Promise.all([fetchChecklist(ds, env), hentKodelister(ds)]);
           A.model = analyseRules(data);
-          A.content = analyseContent(A.model.nodes);
-          A.meta = { ds, env, loadedAt: new Date() };
+          A.content = analyseContent(A.model.nodes, kodelister);
+          A.meta = { ds, env, loadedAt: new Date(), kodelister };
           renderAnalysis();
         } catch (err) {
           console.error("Feil ved analyse:", err);
@@ -7314,6 +7564,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         el.innerHTML = `<h2>Innholdskvalitet</h2>
           <p class="stats-sub">${escapeHtml(SJEKKLISTER[A.meta.ds].label)} · ${escapeHtml(envName(A.meta.env))} ·
             ${A.model.nodes.length} sjekkpunkter · ${f.length} funn totalt</p>
+          ${kodelisteKildeHtml()}
           <div class="stats-top"><div>
             <div class="stats-hero-value">${affected}</div>
             <div class="stats-hero-label">sjekkpunkter med funn som bør sjekkes eller rettes</div>
@@ -7331,6 +7582,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
           <div class="a-fasit-card" style="margin: 28px 0 0">
             <div class="a-fasit-head"><span class="a-fasit-tag">FASIT</span><h2>Hva innholdet sjekkes mot</h2></div>
             <table class="a-fasit-examples"><thead><tr><th>Felt</th><th>✓ Fasit</th><th>✗ Eksempel på avvik</th></tr></thead><tbody>
+              ${kodelisteFasitHtml()}
               <tr><td>Id</td><td><code>1.28</code> (tall.tall)</td><td><code>1,28</code>, <code>A1</code></td></tr>
               <tr><td>Tekst (navn, tema, lovhjemmel, utfalltype)</td><td><code>Er søknaden komplett?</code></td>
                 <td><code><span class="ws-mark">·</span>Er søknaden<span class="ws-mark">··</span>komplett?<span class="ws-mark">↵</span></code></td></tr>
@@ -7368,6 +7620,40 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             </tbody></table></div>
           <p class="stats-hint">Klikk på en rad for å filtrere listen under.</p>`;
         el.querySelectorAll("[data-drill]").forEach((d) => makeActivatable(d));
+      }
+
+      // Fasit-rader for kodelistene som brukes av sjekklisten som er analysert.
+      function kodelisteFasitHtml() {
+        const kl = A.meta && A.meta.kodelister;
+        if (!kl) return "";
+        const lenke = (navn, tekst) =>
+          kl.id[navn] ? `<a href="${KODELISTER[kl.id[navn]].url}" target="_blank" rel="noopener">${escapeHtml(tekst)}</a>` : escapeHtml(tekst);
+        const bygg = kl.id.utfall === "ebyggesak/utfall";
+        const eks = bygg ? "AVS" : "SU";
+        const eksNavn = kl.utfall && kl.utfall.get(eks) ? collapseWs(kl.utfall.get(eks).navn) : "";
+        const rader = [];
+        if (kl.milepel)
+          rader.push(`<tr><td>Milepel</td><td>Kode i ${lenke("milepel", KODELISTER[kl.id.milepel].label)}, f.eks. <code>KS</code></td>
+            <td><code>ks</code>, <code>Søknad komplett</code>, kode som ikke finnes</td></tr>`);
+        if (kl.utfall)
+          rader.push(`<tr><td>Utfalltypekode</td><td>Kode i ${lenke("utfall", KODELISTER[kl.id.utfall].label)}, f.eks. <code>${eks}</code></td>
+              <td>${bygg ? "<code>VP</code> (milepæl-kode), " : ""}kode som ikke finnes</td></tr>
+            <tr><td>Utfalltype</td><td>Kodens navn i kodelisten: <code>${eks}</code> = <code>${escapeHtml(eksNavn)}</code></td>
+              <td>${bygg ? "<code>Avslag</code>, <code>Avslå søknaden</code>" : "Annen tekst enn navnet i kodelisten"}</td></tr>`);
+        return rader.join("");
+      }
+
+      function kodelisteKildeHtml() {
+        const kl = A.meta && A.meta.kodelister;
+        if (!kl) return "";
+        const deler = Object.entries(kl.id).map(([navn, id]) => {
+          const k = KODELISTER[id];
+          const kopi = kl.kilde[navn] === "kopi";
+          return `<a href="${k.url}" target="_blank" rel="noopener">${escapeHtml(k.label)}</a> ${
+            kopi ? `<strong>(kopi per ${KODELISTE_KOPI_DATO} – Geonorge svarte ikke)</strong>` : "(hentet fra Geonorge nå)"
+          } · ${kl[navn].size} koder`;
+        });
+        return `<p class="stats-sub">Kodelister: ${deler.join(" · ")}</p>`;
       }
 
       function filteredContent() {
@@ -7499,6 +7785,12 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
           timestamp: new Date().toISOString(),
           sjekkliste: SJEKKLISTER[A.meta.ds].label,
           miljo: envName(A.meta.env),
+          kodelister: Object.fromEntries(
+            Object.entries(A.meta.kodelister.id).map(([navn, id]) => [
+              navn,
+              { url: KODELISTER[id].url, kilde: A.meta.kodelister.kilde[navn] === "kopi" ? `kopi per ${KODELISTE_KOPI_DATO}` : "Geonorge" },
+            ]),
+          ),
           fasit: {
             pekerPaSjekkpunkt: "If (<betingelse>) then (<sjekkpunkt-Id>)",
             preutfylling: "If (<betingelse>) then (<sjekkpunkt-Id> = true|false)",
