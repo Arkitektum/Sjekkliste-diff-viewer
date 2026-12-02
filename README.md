@@ -241,6 +241,7 @@ sammendraget viser hvilken kilde som er brukt.
 | Kode som ikke er gyldig | Bør sjekkes | Koden finnes i kodelisten, men har status Utkast, Tilbaketrukket e.l. |
 | Samme Id med ulikt innhold | Feil | Samme Id flere steder i samme prosesskategori, men med ulikt navn. Gjenbruk av samme sjekkpunkt under flere foreldre er greit. |
 | HarMaskinlesbarRegel uten regel | Bør sjekkes | Flagget er `true`, men `Regel` er tomt. |
+| Mangler lovhjemmel | Bør sjekkes | `Lovhjemmel` er tom, eller ingen oppføring har tekst. Detaljen viser om forelderen har lovhjemmel. |
 | Lovhjemmel uten gyldig lenke | Bør sjekkes | `LovhjemmelUrl` mangler eller er noe annet enn én URL. |
 | Mangler verdi | Bør sjekkes | `Sjekkpunkttype`, `Milepel` eller `Tema` er tomt. |
 | Mangler nynorsk navn | Bør sjekkes | `NavnNynorsk` er tomt. |

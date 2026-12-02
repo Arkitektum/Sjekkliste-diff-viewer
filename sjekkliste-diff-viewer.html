@@ -5895,6 +5895,16 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         info: "Info",
       };
 
+      // Forklaring på alvorlighetsmerkene, vises når man holder musen over et merke.
+      const SEV_HELP = {
+        fix: "Entydig avvik fra fasit. Verktøyet viser hvordan det skal stå, og det kan rettes uten vurdering.",
+        manual: "Kan ikke rettes automatisk. Et menneske må vurdere hva som er riktig.",
+        cross: "Lesbart i seg selv, men stemmer ikke med resten av sjekklisten.",
+        error: "Feil som bør rettes.",
+        warn: "Mulig feil. Bør sjekkes, men kan være riktig.",
+        info: "Til orientering. Ofte riktig, men verdt et blikk.",
+      };
+
       function ruleTokens(src) {
         const re =
           /\s+|\|\||&&|==|[()&|=;]|\d+(?:\.\d+)+|\d+|[A-Za-zÆØÅæøå_][A-Za-zÆØÅæøå0-9_]*(?:\/[A-Za-zÆØÅæøå0-9_]+)*|[\s\S]/g;
@@ -6542,6 +6552,11 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
           label: "HarMaskinlesbarRegel uten regel",
           help: "Flagget er true, men Regel er tomt.",
         },
+        NO_LOV: {
+          sev: "warn",
+          label: "Mangler lovhjemmel",
+          help: "Lovhjemmel er tom, eller ingen av oppføringene har tekst. Detaljen viser om forelderen har lovhjemmel.",
+        },
         LOV_URL: {
           sev: "warn",
           label: "Lovhjemmel uten gyldig lenke",
@@ -6816,6 +6831,14 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             else if (hasWsIssue(v, false)) push(n, "TEXT_WS", f, v, collapseWs(v));
           });
 
+          const harLov = (x) => (x.Lovhjemmel || []).some((l) => l && l.Lovhjemmel != null && String(l.Lovhjemmel).trim());
+          if (!harLov(node)) {
+            // Underpunkter står ofte under et sjekkpunkt med lovhjemmel; vis det så funnet kan vurderes.
+            const p = n.parent && n.parent.node;
+            push(n, "NO_LOV", "Lovhjemmel", "(tom)", null,
+              !p ? "" : harLov(p) ? `forelderen ${n.parent.id} har lovhjemmel` : `forelderen ${n.parent.id} mangler også`);
+          }
+
           (node.Lovhjemmel || []).forEach((l, i) => {
             if (!l) return;
             const text = l.Lovhjemmel == null ? "" : String(l.Lovhjemmel);
@@ -6969,6 +6992,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
         }</span>`;
       }
 
+      const sevChip = (sev) => chip(sev, SEV_LABEL[sev], SEV_HELP[sev]);
       const ruleChip = (i) => chip(RULE_ISSUES[i.code].sev, RULE_ISSUES[i.code].label, RULE_ISSUES[i.code].help, i.detail);
       const statusBadge = (st) => `<span class="a-status rs-${st}">${RULE_STATUS[st].label}</span>`;
       // Regeltype ved siden av vurderingen; manuelle regler uten tolkbart utfall får ingen.
@@ -7248,7 +7272,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
           Object.entries(RULE_ISSUES)
             .map(
               ([, d]) =>
-                `<tr><td>${chip(d.sev, SEV_LABEL[d.sev])}</td><td class="field">${escapeHtml(d.label)}</td><td>${escapeHtml(d.help)}</td></tr>`,
+                `<tr><td>${sevChip(d.sev)}</td><td class="field">${escapeHtml(d.label)}</td><td>${escapeHtml(d.help)}</td></tr>`,
             )
             .join("") +
           `</tbody>`;
@@ -7356,7 +7380,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
               .map(
                 (x) => `<tr${drillAttrs({ aRuleCode: x.code })}><td class="field" title="${escapeHtml(RULE_ISSUES[x.code].help)}">${escapeHtml(
                   RULE_ISSUES[x.code].label,
-                )}</td><td>${chip(RULE_ISSUES[x.code].sev, SEV_LABEL[RULE_ISSUES[x.code].sev])}</td><td class="num">${x.n}</td><td class="num">${x.texts}</td></tr>`,
+                )}</td><td>${sevChip(RULE_ISSUES[x.code].sev)}</td><td class="num">${x.n}</td><td class="num">${x.texts}</td></tr>`,
               )
               .join("")}
             </tbody></table></div>
@@ -7575,7 +7599,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
               f.length,
             )}</div>
             <div class="stats-legend">${CONTENT_SEV_ORDER.map(
-              (s) => `<div class="stats-legend-item"${drillAttrs({ aContentSev: s })}><span class="stats-swatch" style="background:${sevColor[s]}"></span>
+              (s) => `<div class="stats-legend-item" title="${escapeHtml(SEV_HELP[s])}"${drillAttrs({ aContentSev: s })}><span class="stats-swatch" style="background:${sevColor[s]}"></span>
                 <span class="stats-legend-count">${bySev[s]}</span><span class="stats-legend-label">${SEV_LABEL[s]}</span></div>`,
             ).join("")}</div>
           </div></div>
@@ -7613,7 +7637,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             ${rows
               .map(
                 (x) => `<tr${drillAttrs({ aContentCheck: x.c })}><td class="field">${escapeHtml(CONTENT_CHECKS[x.c].label)}</td>
-                  <td>${chip(CONTENT_CHECKS[x.c].sev, SEV_LABEL[CONTENT_CHECKS[x.c].sev])}</td><td class="num">${x.n}</td><td class="num">${x.points}</td>
+                  <td>${sevChip(CONTENT_CHECKS[x.c].sev)}</td><td class="num">${x.n}</td><td class="num">${x.points}</td>
                   <td class="a-muted">${escapeHtml(CONTENT_CHECKS[x.c].help)}</td></tr>`,
               )
               .join("")}
@@ -7697,7 +7721,7 @@ datafelt      = camelCase                            f.eks. norskSvenskDansk</pr
             const d = CONTENT_CHECKS[c];
             const hasSugg = g.some((x) => x.suggestion !== null);
             return `<details class="a-group"${single || d.sev !== "info" ? " open" : ""}>
-              <summary>${chip(d.sev, SEV_LABEL[d.sev])} ${escapeHtml(d.label)} <span class="a-muted">${g.length} funn – ${escapeHtml(d.help)}</span></summary>
+              <summary>${sevChip(d.sev)} ${escapeHtml(d.label)} <span class="a-muted">${g.length} funn – ${escapeHtml(d.help)}</span></summary>
               <div class="a-table-wrap"><table class="a-table"><thead><tr><th>Sjekkpunkt</th><th>Felt</th><th>Verdi</th>
                 ${hasSugg ? "<th>Fasit</th>" : ""}<th>Detalj</th></tr></thead><tbody>
               ${g
